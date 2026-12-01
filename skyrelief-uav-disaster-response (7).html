@@ -1,0 +1,1130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>SkyRelief – UAV Disaster Response &amp; Google Maps Geospatial Console</title>
+  <style>
+    :root {
+      --bg: #07090e;
+      --fg: #e2e8f0;
+      --card: #0f141f;
+      --mut: #94a3b8;
+      --line: #1e293b;
+      --ac: #06b6d4;
+      --bad: #ef4444;
+      --warn: #f59e0b;
+      --ok: #10b981;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--fg);
+      font: 14px/1.45 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+    .quota-banner {
+      display: none;
+      background: #fffbeb;
+      border-bottom: 1px solid #fde68a;
+      color: #78350f;
+      padding: 8px 16px;
+      font-size: 12px;
+      text-align: center;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+    .quota-banner a { color: #451a03; font-weight: 600; }
+    header {
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    h1 { margin: 0; font-size: 18px; }
+    header p { margin: 2px 0 0; color: var(--mut); font-size: 12px; }
+    main {
+      display: grid;
+      grid-template-columns: 295px minmax(0, 1fr);
+      gap: 14px;
+      padding: 14px;
+      max-width: 1460px;
+      margin: auto;
+    }
+    @media (max-width: 960px) { main { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    h2 {
+      font-size: 12px;
+      margin: 0 0 8px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--mut);
+    }
+    label { display: block; font-size: 12px; color: var(--mut); margin: 6px 0 2px; }
+    input, select {
+      width: 100%;
+      padding: 6px 8px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: var(--bg);
+      color: var(--fg);
+      font: inherit;
+    }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    button {
+      cursor: pointer;
+      border: 0;
+      border-radius: 6px;
+      padding: 8px 12px;
+      background: var(--ac);
+      color: #041016;
+      font: 600 13px inherit;
+      width: 100%;
+      margin-top: 10px;
+    }
+    button.s {
+      background: var(--bg);
+      color: var(--fg);
+      border: 1px solid var(--line);
+      width: auto;
+      margin: 0 4px 6px 0;
+      padding: 4px 10px;
+      font-weight: 500;
+      font-size: 12px;
+    }
+    button.s.on { background: var(--ac); color: #041016; border-color: var(--ac); }
+    canvas {
+      width: 100%;
+      height: auto;
+      border-radius: 6px;
+      border: 1px solid var(--line);
+      display: block;
+    }
+    .map-controls {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+    .toggles {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 12px;
+      color: var(--fg);
+      margin-bottom: 8px;
+    }
+    .toggles label {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      margin: 0;
+      cursor: pointer;
+      color: var(--fg);
+    }
+    .toggles input { width: auto; }
+    .map-stage {
+      position: relative;
+      width: 100%;
+      height: 400px;
+      border-radius: 6px;
+      border: 1px solid var(--line);
+      background: #07090e;
+      overflow: hidden;
+    }
+    #googlemap, #vectormap {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border: 0;
+      border-radius: 0;
+    }
+    #vectormap { display: none; }
+    .map-stage.enu #googlemap { display: none; }
+    .map-stage.enu #vectormap { display: block; }
+    .key-bar {
+      display: none;
+      gap: 6px;
+      margin-top: 8px;
+      align-items: center;
+    }
+    .key-bar.show { display: flex; }
+    .key-bar input { flex: 1; font-size: 12px; }
+    .key-bar button { width: auto; margin: 0; padding: 6px 10px; font-size: 12px; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    @media (max-width: 1120px) { .grid2 { grid-template-columns: 1fr; } }
+    #log {
+      font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace;
+      max-height: 170px;
+      overflow: auto;
+      color: var(--mut);
+    }
+    #log b { color: var(--ac); }
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+    .kpi {
+      border: 1px solid var(--line);
+      background: var(--bg);
+      border-radius: 6px;
+      padding: 8px 10px;
+    }
+    .kpi div { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .kpi span { font-size: 11px; color: var(--mut); }
+    .tw { overflow-x: auto; }
+    table { border-collapse: collapse; width: 100%; font-size: 12px; }
+    th, td {
+      text-align: left;
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--line);
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+    th { color: var(--mut); font-weight: 600; }
+    .small { font-size: 11px; color: var(--mut); }
+    .ai-box {
+      border: 1px solid var(--line);
+      background: var(--bg);
+      border-radius: 6px;
+      padding: 10px 12px;
+      font-size: 12px;
+      line-height: 1.5;
+      margin-bottom: 10px;
+      display: none;
+    }
+    .ai-box strong { color: var(--ac); }
+  </style>
+<script src="/_aistudio-iframe.js?v=29045eb3"></script></head>
+<body>
+  <div id="quota-banner" class="quota-banner">
+    Google Maps Platform quota reached. If you are the app owner, visit
+    <a href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors" target="_blank" rel="noopener noreferrer">maps developer site</a>
+    for instructions to update your account.
+  </div>
+
+  <header>
+    <div>
+      <h1>SkyRelief – Agentic UAV Damage Assessment</h1>
+      <p>Frequency trigger → multi-temporal UAV imagery → object detection → GNSS/camera georeferencing → Google Maps satellite &amp; response plan</p>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center">
+      <button class="s" id="btn-geojson" style="margin:0">Export Map GeoJSON</button>
+    </div>
+  </header>
+
+  <main>
+    <aside>
+      <div class="card">
+        <h2>1 · Event trigger</h2>
+        <label>Sensor frequency (Hz)</label>
+        <input id="freq" type="number" step="any" value="3.2" />
+        <div class="small" id="fclass" style="margin-top:4px;color:var(--ac)"></div>
+
+        <label>Remote sensing band</label>
+        <input id="band" type="text" value="X-Band (9.6 GHz)" />
+
+        <h2 style="margin-top:14px">2 · UAV GNSS &amp; camera</h2>
+        <div class="row">
+          <div><label>GNSS lat</label><input id="lat" type="number" step="any" value="13.0827" /></div>
+          <div><label>GNSS lon</label><input id="lon" type="number" step="any" value="80.2707" /></div>
+        </div>
+        <div class="row">
+          <div><label>Altitude AGL (m)</label><input id="alt" type="number" value="80" /></div>
+          <div><label>HFOV (°)</label><input id="fov" type="number" value="84" /></div>
+        </div>
+        <div class="row">
+          <div><label>Yaw (°)</label><input id="yaw" type="number" value="20" /></div>
+          <div><label>Gimbal pitch (°)</label><input id="pit" type="number" value="-90" /></div>
+        </div>
+        <label>Roll (°)</label>
+        <input id="rol" type="number" value="0" />
+        <button id="run">Run agent analysis</button>
+      </div>
+      <div class="card small" id="map-status">
+        Embedded Google Maps georeferenced mission data loaded (40 GeoJSON features).
+      </div>
+    </aside>
+
+    <section>
+      <div class="grid2">
+        <div class="card">
+          <h2>UAV imagery</h2>
+          <div id="modes">
+            <button class="s on" data-m="post">Post-event RGB</button>
+            <button class="s" data-m="pre">Pre-event RGB</button>
+            <button class="s" data-m="change">Change map</button>
+            <button class="s" data-m="thermal">Thermal (IR)</button>
+            <button class="s" data-m="sar">SAR Backscatter</button>
+            <label style="display:inline;margin-left:6px"><input type="checkbox" id="det" checked style="width:auto" /> detections</label>
+          </div>
+          <canvas id="cv" width="640" height="400"></canvas>
+        </div>
+
+        <div class="card">
+          <h2>Real-world Google Map &amp; response routes</h2>
+          <div class="map-controls">
+            <div>
+              <button class="s on" data-layer="hybrid" id="btn-hybrid">Satellite Hybrid</button>
+              <button class="s" data-layer="satellite" id="btn-sat">Satellite</button>
+              <button class="s" data-layer="roadmap" id="btn-road">Roadmap</button>
+              <button class="s" data-layer="terrain" id="btn-ter">Terrain</button>
+              <button class="s" data-layer="enu" id="btn-enu">ENU Metric Grid</button>
+            </div>
+            <div>
+              <button class="s" id="btn-center">Center UAV</button>
+              <button class="s" id="btn-fit">Fit Footprint</button>
+            </div>
+          </div>
+
+          <div class="toggles">
+            <label><input type="checkbox" id="tog-fov" checked /> FOV</label>
+            <label><input type="checkbox" id="tog-zone" checked /> Zone</label>
+            <label><input type="checkbox" id="tog-route" checked /> Route</label>
+            <label><input type="checkbox" id="tog-pv" checked /> People/Veh</label>
+          </div>
+
+          <div class="map-stage" id="map-stage">
+            <div id="googlemap"></div>
+            <canvas id="vectormap" width="640" height="400"></canvas>
+          </div>
+
+          <div class="key-bar" id="key-bar">
+            <input id="gmp-key-input" type="password" placeholder="Optional Google Maps API Key for offline local file view" />
+            <button id="btn-apply-key">Load Google Map</button>
+          </div>
+
+          <div class="small" id="map-coords" style="margin-top:6px"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Agent trace &amp; AI assessment</h2>
+        <div class="ai-box" id="ai-box"></div>
+        <div id="log">Initializing Google Map and running baseline analysis…</div>
+      </div>
+      <div class="card"><h2>Damage &amp; affected area</h2><div class="kpis" id="kpi"></div></div>
+      <div class="card"><h2>Prioritised response plan</h2><div class="tw" id="plan"></div></div>
+      <div class="card"><h2>Georeferenced detections &amp; map coordinates</h2><div class="tw" style="max-height:260px;overflow:auto" id="geo"></div></div>
+    </section>
+  </main>
+
+  <script id="skyrelief-state" type="application/json">{"type":"quake","params":{"frequencyHz":3.2,"sarBand":"X-Band (9.6 GHz)","lat":13.0827,"lng":80.2707,"altitudeM":80,"hfovDeg":84,"yawDeg":20,"pitchDeg":-90,"rollDeg":0},"epicenter":{"x":312.84252625890076,"y":133.10835738666356},"radiusPx":300,"waterlineY":220.00000000000003,"customImageUrl":null,"footprintGeo":[{"N":66.97859685166569,"E":-52.31928152845876,"lat":13.08330167622037,"lng":80.27021748608924},{"N":17.67839601192967,"E":83.13190705329379,"lat":13.082858807006936,"lng":80.27146668295914},{"N":-66.97859685166567,"E":52.319281528458774,"lat":13.082098323779631,"lng":80.27118251391077},{"N":-17.67839601192965,"E":-83.13190705329377,"lat":13.082541192993066,"lng":80.26993331704087}],"triangleGeo":[{"N":-57.899586094376644,"E":-26.3835819896034,"lat":13.082179881547841,"lng":80.27045667774951},{"N":69.63396458840721,"E":-39.78789830483378,"lat":13.083325529685489,"lng":80.27033305661219},{"N":17.47566769636704,"E":77.36155457890246,"lat":13.082856985875821,"lng":80.27141346595658}],"triangleAreaM2":7120.669688401886,"stagingGeo":{"N":-66.97859685166567,"E":-83.13190705329377,"lat":13.082098323779631,"lng":80.26993331704087},"routeGeo":[{"N":-66.97859685166567,"E":-83.13190705329377,"lat":13.082098323779631,"lng":80.26993331704087},{"N":-23.944000114084837,"E":-8.097411948040659,"lat":13.082484908371237,"lng":80.27062532172094},{"N":2.5427232059358813,"E":0.33515094243414145,"lat":13.082722841566708,"lng":80.27070309092532},{"N":12.654523878759258,"E":-24.490211514173474,"lat":13.082813677002145,"lng":80.27047413933472},{"N":38.211447922625695,"E":-14.534317732814632,"lat":13.083043257706816,"lng":80.27056595743893},{"N":27.311106668093554,"E":11.2143778299269,"lat":13.082945338723214,"lng":80.2708034244574},{"N":19.078010355108933,"E":35.682091694595705,"lat":13.082871379898986,"lng":80.2710290776384},{"N":-7.697037472177391,"E":26.000494058490954,"lat":13.082630856652244,"lng":80.27093978922692}],"buildings":[{"id":"B1","cls":"building","x":34.1608955739066,"y":34.29144322616048,"w":76.68917715363204,"h":58.03897993499413,"cx":72.50548415072262,"cy":63.31093319365755,"d":0.2285976033562493,"lv":0,"col":"#9a5b4f","rub":[[0.9572109659202397,0.8191163598094136],[0.8948797369375825,0.9301940023433417],[0.40781852370128036,0.3642318465281278],[0.2504102047532797,0.28213492571376264],[0.873291673604399,0.05907433503307402],[0.9435889003798366,0.5504727202933282],[0.840814224909991,0.5337862756568938],[0.8365557640790939,0.21927172667346895],[0.5069091287441552,0.1535908377263695]],"conf":0.7850468916073442,"geo":{"N":47.994102973675425,"E":-41.850981082970684,"lat":13.08313113639035,"lng":80.27031402985742}},{"id":"B2","cls":"building","x":31.34399175643921,"y":158.72248309385031,"w":80.73729975987226,"h":66.80451237037778,"cx":71.71264163637534,"cy":192.1247392790392,"d":0.17230026931689785,"lv":0,"col":"#9a5b4f","rub":[[0.0774449969176203,0.36956227477639914],[0.8814901586156338,0.6423376607708633],[0.33086259406991303,0.2954621948301792],[0.4459176769014448,0.3572123502381146],[0.12334807054139674,0.18318589124828577],[0.7316980257164687,0.892323677893728],[0.3060140304733068,0.24014155380427837],[0.85591403930448,0.552341262344271],[0.07577157043851912,0.9093521488830447]],"conf":0.9043375045713038,"geo":{"N":20.79270321615553,"E":-51.94150916401226,"lat":13.082886783176574,"lng":80.27022097009008}},{"id":"B3","cls":"building","x":40.69927717093378,"y":287.5470536702778,"w":63.08286580443382,"h":45.38481821818277,"cx":72.2407100731507,"cy":310.2394627793692,"d":0.08202964953590047,"lv":0,"col":"#7f8c99","rub":[[0.80020681489259,0.48462706129066646],[0.09526281943544745,0.5805887610185891],[0.743502439931035,0.6348941789474338],[0.4692804501391947,0.277335915947333],[0.8015602072700858,0.240074212430045],[0.7645130935125053,0.3930468757171184],[0.5868710093200207,0.7028563802596182],[0.2524196137674153,0.9936741797719151],[0.7501528197899461,0.3584288328420371]],"conf":0.9778108729235828,"geo":{"N":-4.246067982461517,"E":-60.92830930976605,"lat":13.082661857096817,"lng":80.27013808943964}},{"id":"B4","cls":"building","x":171.63177642039955,"y":27.58757852902636,"w":59.40178812947124,"h":70.11328541208059,"cx":201.33267048513517,"cy":62.64422123506665,"d":0.67793703748433,"lv":2,"col":"#7f8c99","rub":[[0.4878861892502755,0.9952297876589],[0.09837090340442955,0.06405723094940186],[0.09841402596794069,0.8426422593183815],[0.3427599018905312,0.6617623092606664],[0.14389008353464305,0.87736347457394],[0.6735831603873521,0.24611173011362553],[0.3636353553738445,0.3759716213680804],[0.3991256768349558,0.9033016776666045],[0.4610859777312726,0.3731511193327606]],"conf":0.9005950672272593,"geo":{"N":38.211447922625695,"E":-14.534317732814632,"lat":13.083043257706816,"lng":80.27056595743893}},{"id":"B5","cls":"building","x":165.52037431206554,"y":158.45668107480742,"w":66.1678581405431,"h":51.87151039065793,"cx":198.6043033823371,"cy":184.3924362701364,"d":0.48849971811840487,"lv":1,"col":"#b0705a","rub":[[0.4515506229363382,0.5367110811639577],[0.24844240956008434,0.8378409722354263],[0.48037814581766725,0.6692351254168898],[0.8332025213167071,0.6628626647870988],[0.7131727184168994,0.05519086238928139],[0.8062864914536476,0.2582548556383699],[0.8996494305320084,0.20442426414228976],[0.5343394177034497,0.555320807499811],[0.6031715958379209,0.43663008813746274]],"conf":0.9667049966007472,"geo":{"N":12.654523878759258,"E":-24.490211514173474,"lat":13.082813677002145,"lng":80.27047413933472}},{"id":"B6","cls":"building","x":158.30532429739833,"y":292.163111474365,"w":84.8246148461476,"h":46.16271802596748,"cx":200.71763172047213,"cy":315.24447048734874,"d":0.1352058084621125,"lv":0,"col":"#c9b79c","rub":[[0.9871372331399471,0.8390602432191372],[0.9874123071786016,0.706674434710294],[0.49950412497855723,0.3396979058161378],[0.8927465796004981,0.2364774919115007],[0.9332919635344297,0.041670119389891624],[0.19154543220065534,0.39660176867619157],[0.7950737106148154,0.3042290983721614],[0.17603589477948844,0.38382580084726214],[0.8772232618648559,0.2860235720872879]],"conf":0.9044793131481856,"geo":{"N":-15.202118425259384,"E":-34.1226782828183,"lat":13.082563437671352,"lng":80.27038530403203}},{"id":"B7","cls":"building","x":292.74618137348443,"y":37.29617171245627,"w":65.13805820420384,"h":63.451310568954796,"cx":325.31521047558635,"cy":69.02182699693367,"d":0.635690211311506,"lv":2,"col":"#7f8c99","rub":[[0.7711963001638651,0.7575982303824276],[0.430495283100754,0.39717125543393195],[0.720019138418138,0.09244342404417694],[0.626475106459111,0.7126468245405704],[0.6916863657534122,0.4840236713644117],[0.737645820248872,0.14501772657968104],[0.8674030164256692,0.2419839098583907],[0.5036250106059015,0.6568467610049993],[0.09092981927096844,0.19348998158238828]],"conf":0.8095322795398534,"geo":{"N":27.311106668093554,"E":11.2143778299269,"lat":13.082945338723214,"lng":80.2708034244574}},{"id":"B8","cls":"building","x":282.2329299841076,"y":164.11778515810147,"w":70.608193683438,"h":49.528851016424596,"cx":317.5370268258266,"cy":188.88221066631377,"d":0.8315929565753303,"lv":3,"col":"#b0705a","rub":[[0.9409612265881151,0.7217545551247895],[0.7369370630476624,0.40093738306313753],[0.5336111418437213,0.3219453929923475],[0.39133856003172696,0.05270478315651417],[0.6652515695896,0.10493910172954202],[0.9943743387702852,0.18230958189815283],[0.09287699568085372,0.3173036458902061],[0.08724336815066636,0.003438960760831833],[0.4722283964511007,0.20767074124887586]],"conf":0.855329051585868,"geo":{"N":2.5427232059358813,"E":0.33515094243414145,"lat":13.082722841566708,"lng":80.27070309092532}},{"id":"B9","cls":"building","x":286.4899713797495,"y":277.5293765880633,"w":72.17269585095346,"h":69.33421336719766,"cx":322.5763193052262,"cy":312.19648327166215,"d":0.26351056796107786,"lv":1,"col":"#7f8c99","rub":[[0.6999876969493926,0.25733266049064696],[0.882771166972816,0.912773399380967],[0.3786725769750774,0.20725741353817284],[0.3823375999927521,0.729695908492431],[0.3181513366289437,0.08967026532627642],[0.634460193105042,0.08899614284746349],[0.5407411470077932,0.39379111980088055],[0.3997545335441828,0.6510156036820263],[0.9837867976166308,0.9553707952145487]],"conf":0.9417944939062,"geo":{"N":-23.944000114084837,"E":-8.097411948040659,"lat":13.082484908371237,"lng":80.27062532172094}},{"id":"B10","cls":"building","x":404.8355566486716,"y":41.27691162843257,"w":70.13448038417846,"h":49.87881491333246,"cx":439.90279684076086,"cy":66.2163190850988,"d":0.5565628587732564,"lv":2,"col":"#9a5b4f","rub":[[0.6759541018400341,0.7374332556501031],[0.3259289606940001,0.1393671534024179],[0.34708513249643147,0.11623659543693066],[0.9550876298453659,0.4731363304890692],[0.486575290793553,0.9719761116430163],[0.7733005646150559,0.35838384879752994],[0.1119876813609153,0.531385250389576],[0.2699726817663759,0.5141851496882737],[0.2723528465721756,0.35800852347165346]],"conf":0.8547199253644795,"geo":{"N":19.078010355108933,"E":35.682091694595705,"lat":13.082871379898986,"lng":80.2710290776384}},{"id":"B11","cls":"building","x":401.4495195755735,"y":172.62742824829184,"w":77.43828750401735,"h":40.00573420105502,"cx":440.1686633275822,"cy":192.63029534881935,"d":0.6935988133193596,"lv":2,"col":"#8d8f93","rub":[[0.4189775278791785,0.8056610624771565],[0.2160877618007362,0.7177793432492763],[0.8973899744451046,0.2832812105771154],[0.8931038458831608,0.9151366411242634],[0.05363533739000559,0.596037071896717],[0.8431668556295335,0.546434722142294],[0.49194187484681606,0.7852973693516105],[0.33978796238079667,0.7941498684231192],[0.5458049653097987,0.24595026555471122]],"conf":0.9003680857084692,"geo":{"N":-7.697037472177391,"E":26.000494058490954,"lat":13.082630856652244,"lng":80.27093978922692}},{"id":"B12","cls":"building","x":411.49722879193723,"y":292.91894533811137,"w":71.91639020200819,"h":43.6828088844195,"cx":447.4554238929413,"cy":314.7603497803211,"d":0.1072278081212879,"lv":0,"col":"#7f8c99","rub":[[0.42074678908102214,0.7851630612276495],[0.7805579260457307,0.4179192427545786],[0.2636140377726406,0.3922914774157107],[0.2075133586768061,0.4094194835051894],[0.20184944826178253,0.6889359164051712],[0.2923222903627902,0.9964340962469578],[0.7001234402414411,0.205435857642442],[0.35701025859452784,0.7367550292983651],[0.4012108340393752,0.6995973638258874]],"conf":0.8876180516276508,"geo":{"N":-34.10625589974665,"E":18.13481307012784,"lat":13.082393619691883,"lng":80.27086724808369}},{"id":"B13","cls":"building","x":539.6584690874442,"y":29.166536268079653,"w":72.5269372407347,"h":69.00302089052275,"cx":575.9219377078116,"cy":63.66804671334103,"d":0,"lv":0,"col":"#7f8c99","rub":[[0.19461360527202487,0.4473833900410682],[0.07337608188390732,0.5587657836731523],[0.852136526722461,0.7882106772158295],[0.6135606514289975,0.2793878249358386],[0.25536929955706,0.8194131881464273],[0.9730674047023058,0.2578800783958286],[0.07355978945270181,0.3446067313198],[0.7555180629715323,0.9398356627207249],[0.1925581875257194,0.15315922093577683]],"conf":0.8976592193543911,"geo":{"N":9.139565915719377,"E":64.66581769464706,"lat":13.082782101741968,"lng":80.27129637968407}},{"id":"B14","cls":"building","x":537.3613503016531,"y":148.6356306206435,"w":73.58062413427979,"h":72.94747246988118,"cx":574.151662368793,"cy":185.10936685558408,"d":0,"lv":0,"col":"#7f8c99","rub":[[0.03994724829681218,0.42953922413289547],[0.013117780676111579,0.10994787747040391],[0.22681439691223204,0.47008830588310957],[0.973418055800721,0.9253996680490673],[0.11852734652347863,0.9675399661064148],[0.6981512529309839,0.4503529188223183],[0.9282706922385842,0.010066402144730091],[0.014097929699346423,0.5925007774494588],[0.5926520333159715,0.36182324029505253]],"conf":0.7930240190308542,"geo":{"N":-16.426209438106717,"E":54.93633742583097,"lat":13.08255244152499,"lng":80.27120664967562}},{"id":"B15","cls":"building","x":541.4832410188392,"y":292.96321254665963,"w":50.38224774226546,"h":45.12043913966045,"cx":566.6743648899719,"cy":315.52343211648986,"d":0,"lv":0,"col":"#8d8f93","rub":[[0.5017113275825977,0.2836123963352293],[0.16007787035778165,0.8532252593431622],[0.010876149870455265,0.8594310923945159],[0.7751359543763101,0.4105262004304677],[0.35983949713408947,0.07503509311936796],[0.0244424887932837,0.3697266133967787],[0.42723224591463804,0.9901990357320756],[0.28601990593597293,0.5199960481841117],[0.6581716313958168,0.3708170948084444]],"conf":0.8921607997454704,"geo":{"N":-43.45137800048734,"E":43.30782423743291,"lat":13.082309671415734,"lng":80.27109940586013}}],"vehicles":[{"id":"V1","cls":"vehicle","cx":382.5,"cy":269.72628155257553,"w":9,"h":18,"dmg":false,"col":"#d33","conf":0.7853320067934693,"geo":{"N":-19.571516037759032,"E":7.856530628139968,"lat":13.082524186884319,"lng":80.27077245675414}},{"id":"V2","cls":"vehicle","cx":507.5,"cy":41.25821884255856,"w":9,"h":18,"dmg":false,"col":"#36c","conf":0.9135188356228173,"geo":{"N":19.153086371733426,"E":51.91109304968421,"lat":13.082872054315233,"lng":80.2711787493977}},{"id":"V3","cls":"vehicle","cx":207.5896198116243,"cy":127.5,"w":18,"h":9,"dmg":true,"col":"#ddd","conf":0.8912570471130312,"geo":{"N":24.003227331148548,"E":-18.206023507127057,"lat":13.082915623673475,"lng":80.27053209517896}},{"id":"V4","cls":"vehicle","cx":257.5,"cy":246.92110955249518,"w":9,"h":18,"dmg":true,"col":"#222","conf":0.903612339887768,"geo":{"N":-5.116027353088425,"E":-16.84206157956375,"lat":13.082654042154573,"lng":80.27054467430055}},{"id":"V5","cls":"vehicle","cx":146.4376283623278,"cy":127.5,"w":18,"h":9,"dmg":false,"col":"#eb3","conf":0.9708898229710758,"geo":{"N":28.713860862711257,"E":-31.148382766421392,"lat":13.082957939820902,"lng":80.27041273443473}},{"id":"V6","cls":"vehicle","cx":257.5,"cy":139.2091006366536,"w":9,"h":18,"dmg":true,"col":"#d33","conf":0.7908825509436429,"geo":{"N":17.680409572191373,"E":-8.54483709143496,"lat":13.082858825094972,"lng":80.27062119534823}},{"id":"V7","cls":"vehicle","cx":132.5,"cy":78.62963309045881,"w":9,"h":18,"dmg":false,"col":"#36c","conf":0.8742841215990484,"geo":{"N":40.13054392804886,"E":-30.333616241321515,"lat":13.083060497160691,"lng":80.27042024860869}},{"id":"V8","cls":"vehicle","cx":257.5,"cy":263.3285290701315,"w":9,"h":18,"dmg":false,"col":"#ddd","conf":0.938890336100012,"geo":{"N":-8.588534345624803,"E":-18.10595076312824,"lat":13.082622848236205,"lng":80.27053301809858}},{"id":"V9","cls":"vehicle","cx":132.5,"cy":182.37138324882835,"w":9,"h":18,"dmg":false,"col":"#222","conf":0.9782149216346443,"geo":{"N":18.17438242101391,"E":-38.3250054886236,"lat":13.082863262508274,"lng":80.27034654812265}},{"id":"V10","cls":"vehicle","cx":132.5,"cy":293.5885150311515,"w":9,"h":18,"dmg":false,"col":"#eb3","conf":0.870144316572696,"geo":{"N":-5.363887408000272,"E":-46.892235072510985,"lat":13.0826518156,"lng":80.27026753695638}},{"id":"V11","cls":"vehicle","cx":257.5,"cy":61.45704863127321,"w":9,"h":18,"dmg":true,"col":"#d33","conf":0.8412565181218088,"geo":{"N":34.13604685156483,"E":-2.5554749358617523,"lat":13.083006647923568,"lng":80.2706764321648}},{"id":"V12","cls":"vehicle","cx":464.28537406027317,"cy":127.5,"w":18,"h":9,"dmg":false,"col":"#36c","conf":0.9524289924837649,"geo":{"N":4.229551957451809,"E":36.12170308173067,"lat":13.082737994537887,"lng":80.27103313194885}},{"id":"V13","cls":"vehicle","cx":584.0765693224967,"cy":127.5,"w":18,"h":9,"dmg":false,"col":"#ddd","conf":0.8213606475107372,"geo":{"N":-4.998151144516399,"E":61.47460898781969,"lat":13.082655101049728,"lng":80.27126694880224}}],"people":[{"id":"P1","cls":"person","cx":203.44510182998772,"cy":86.97165548904249,"w":7,"h":7,"conf":0.8476328678615391,"geo":{"N":32.900005462614985,"E":-15.961217823719089,"lat":13.082995544425644,"lng":80.27055279787093},"nearestBuildingId":"B4"},{"id":"P2","cls":"person","cx":278.1891880335562,"cy":180.5386937760691,"w":7,"h":7,"conf":0.8883479436580092,"geo":{"N":7.3395913853172186,"E":-7.3498091734055855,"lat":13.082765932369615,"lng":80.27063221647806},"nearestBuildingId":"B8"},{"id":"P3","cls":"person","cx":441.8275989926518,"cy":81.25657888943853,"w":7,"h":7,"conf":0.9642817459721118,"geo":{"N":15.746581918013385,"E":34.9308868668185,"lat":13.082841453305049,"lng":80.2710221496614},"nearestBuildingId":"B10"},{"id":"P4","cls":"person","cx":235.76637412887067,"cy":127.5,"w":7,"h":7,"conf":0.942025029072538,"geo":{"N":21.83272788294207,"E":-12.242625284241042,"lat":13.08289612583438,"lng":80.2705870925435},"nearestBuildingId":"B5"},{"id":"P5","cls":"person","cx":490.31862664967775,"cy":127.5,"w":7,"h":7,"conf":0.8253410026617348,"geo":{"N":2.2241697993748977,"E":41.63144527842417,"lat":13.082719979965859,"lng":80.27108394547642},"nearestBuildingId":"B10"},{"id":"P6","cls":"person","cx":261.0404442856088,"cy":127.5,"w":7,"h":7,"conf":0.9127525427099318,"geo":{"N":19.885826734872115,"E":-6.893558342008566,"lat":13.0828786366038,"lng":80.27063642424557},"nearestBuildingId":"B8"},{"id":"P7","cls":"person","cx":532.7667466830462,"cy":252.5,"w":7,"h":7,"conf":0.9561009834706784,"geo":{"N":-27.500985537552225,"E":40.986325288758,"lat":13.082452955573684,"lng":80.2710779958655},"nearestBuildingId":"B15"}],"priorityTargets":[{"buildingId":"B8","peopleAtRisk":2,"damagedVehicles":1,"score":73,"action":"Urban search & rescue, thermal sweep","unit":"SAR Alpha"},{"buildingId":"B10","peopleAtRisk":2,"damagedVehicles":0,"score":54,"action":"Triage & evacuate casualties","unit":"SAR Bravo"},{"buildingId":"B4","peopleAtRisk":1,"damagedVehicles":1,"score":52,"action":"Triage & evacuate casualties","unit":"Medical 1"},{"buildingId":"B5","peopleAtRisk":1,"damagedVehicles":2,"score":48,"action":"Inspect / monitor","unit":"Engineering"},{"buildingId":"B11","peopleAtRisk":0,"damagedVehicles":0,"score":35,"action":"Inspect / monitor","unit":"Medical 2"},{"buildingId":"B7","peopleAtRisk":0,"damagedVehicles":0,"score":32,"action":"Inspect / monitor","unit":"Recon UAV"},{"buildingId":"B9","peopleAtRisk":0,"damagedVehicles":0,"score":13,"action":"Inspect / monitor","unit":"Logistics"}],"geojson":{"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"Polygon","coordinates":[[[80.27021748608924,13.08330167622037],[80.27146668295914,13.082858807006936],[80.27118251391077,13.082098323779631],[80.26993331704087,13.082541192993066],[80.27021748608924,13.08330167622037]]]},"properties":{"id":"uav_fov_footprint","layer":"camera_fov","altitudeM":80}},{"type":"Feature","geometry":{"type":"Polygon","coordinates":[[[80.27045667774951,13.082179881547841],[80.27033305661219,13.083325529685489],[80.27141346595658,13.082856985875821],[80.27045667774951,13.082179881547841]]]},"properties":{"id":"affected_damage_zone","layer":"damage_triangle","areaM2":7121}},{"type":"Feature","geometry":{"type":"LineString","coordinates":[[80.26993331704087,13.082098323779631],[80.27062532172094,13.082484908371237],[80.27070309092532,13.082722841566708],[80.27047413933472,13.082813677002145],[80.27056595743893,13.083043257706816],[80.2708034244574,13.082945338723214],[80.2710290776384,13.082871379898986],[80.27093978922692,13.082630856652244]]},"properties":{"id":"emergency_response_route","layer":"response_route","stops":7}},{"type":"Feature","geometry":{"type":"Point","coordinates":[80.2707,13.0827]},"properties":{"id":"uav_platform","class":"uav","altitudeM":80}},{"type":"Feature","geometry":{"type":"Point","coordinates":[80.26993331704087,13.082098323779631]},"properties":{"id":"staging_area","class":"staging"}},{"type":"Feature","geometry":{"type":"Point","coordinates":[80.27031402985742,13.08313113639035]},"properties":{"id":"B1","class":"building","confidence":0.785,"damageLevel":"Undamaged"}},{"type":"Feature","geometry":{"type":"Point","coordinates":[80.27022097009008,13.082886783176574]},"properties":{"id":"B2","class":"building","confidence":0.904,"damageLevel":"Undamaged"}},{"type":"Feature","geometry":{"type":"Point","coordinates":[80.27013808943964,13.082661857096817]},"properties":{"id":"B3","class":"building","confidence":0.978,"damageLevel":"Undamaged"}},{"type":"Feature","geometry":{"type":"Point","coordinates":[80.27056595743893,13.083043257706816]},"properties":{"id":"B4","class":"building","confidence":0.901,"damageLevel":"Major"}},{"type":"Feature","geometry":{"type":"Point","coordinates":[80.27047413933472,13.082813677002145]},"properties":{"id":"B5","class":"building","confidence":0.967,"damageLevel":"Minor"}},{"type":"Feature","geometry":{"type":"Point","coordinates":[80.27038530403203,13.082563437671352]},"properties":{"id":"B6","class":"building","confidence":0.904,"damageLevel":"Undamaged"}},{"type":"Feature","geometry":{"type":"Point","coordinates":[80.2708034244574,13.082945338723214]},"properties":{"id":"B7","class":"building","confidence":0.81,"damageLevel":"Major"}},{"type":"Feature","geometry":{"type":"Point","coordinates":[80.27070309092532,13.082722841566708]},"properties":{"id":"B8","class":"building","confidence":0.855,"damageLevel":"Destroyed"}},{"type":"Feature","geometry":{"type":"Point","coordinates":[80.27062532172094,13.082484908371237]},"properties":{"id":"B9","class":"building","confidence":0.942,"damageLevel":"Minor"}},{"type":"Feature","geometry":{"type":"Point","coordinates":[80.2710290776384,13.082871379898986]},"properties":{"id":"B10","class":"building","confidence":0.855,"damageLevel":"Major"}},{"type":"Feature","geometry":{"type":"Point","coordinates":[80.27093978922692,13.082630856652244]},"properties":{"id":"B11","class":"building","confidence":0.9,"damageLevel":"Major"}},{"type":"Feature","geometry":{"type":"Point","coordinates":[80.27086724808369,13.082393619691883]},"properties":{"id":"B12","class":"building","confidence":0.888,"damageLevel":"Undamaged"}},{"type":"Feature","geometry":{"type":"Point","coordinates":[80.27129637968407,13.082782101741968]},"properties":{"id":"B13","class":"building","confidence":0.898,"damageLevel":"Undamaged"}},{"type":"Feature","geometry":{"type":"Point","coordinates":[80.27120664967562,13.08255244152499]},"properties":{"id":"B14","class":"building","confidence":0.793,"damageLevel":"Undamaged"}},{"type":"Feature","geometry":{"type":"Point","coordinates":[80.27109940586013,13.082309671415734]},"properties":{"id":"B15","class":"building","confidence":0.892,"damageLevel":"Undamaged"}},{"type":"Feature","geometry":{"type":"Point","coordinates":[80.27077245675414,13.082524186884319]},"properties":{"id":"V1","class":"vehicle","confidence":0.785}},{"type":"Feature","geometry":{"type":"Point","coordinates":[80.2711787493977,13.082872054315233]},"properties":{"id":"V2","class":"vehicle","confidence":0.914}},{"type":"Feature","geometry":{"type":"Point","coordinates":[80.27053209517896,13.082915623673475]},"properties":{"id":"V3","class":"vehicle","confidence":0.891}},{"type":"Feature","geometry":{"type":"Point","coordinates":[80.27054467430055,13.082654042154573]},"properties":{"id":"V4","class":"vehicle","confidence":0.904}},{"type":"Feature","geometry":{"type":"Point","coordinates":[80.27041273443473,13.082957939820902]},"properties":{"id":"V5","class":"vehicle","confidence":0.971}},{"type":"Feature","geometry":{"type":"Point","coordinates":[80.27062119534823,13.082858825094972]},"properties":{"id":"V6","class":"vehicle","confidence":0.791}},{"type":"Feature","geometry":{"type":"Point","coordinates":[80.27042024860869,13.083060497160691]},"properties":{"id":"V7","class":"vehicle","confidence":0.874}},{"type":"Feature","geometry":{"type":"Point","coordinates":[80.27053301809858,13.082622848236205]},"properties":{"id":"V8","class":"vehicle","confidence":0.939}},{"type":"Feature","geometry":{"type":"Point","coordinates":[80.27034654812265,13.082863262508274]},"properties":{"id":"V9","class":"vehicle","confidence":0.978}},{"type":"Feature","geometry":{"type":"Point","coordinates":[80.27026753695638,13.0826518156]},"properties":{"id":"V10","class":"vehicle","confidence":0.87}},{"type":"Feature","geometry":{"type":"Point","coordinates":[80.2706764321648,13.083006647923568]},"properties":{"id":"V11","class":"vehicle","confidence":0.841}},{"type":"Feature","geometry":{"type":"Point","coordinates":[80.27103313194885,13.082737994537887]},"properties":{"id":"V12","class":"vehicle","confidence":0.952}},{"type":"Feature","geometry":{"type":"Point","coordinates":[80.27126694880224,13.082655101049728]},"properties":{"id":"V13","class":"vehicle","confidence":0.821}},{"type":"Feature","geometry":{"type":"Point","coordinates":[80.27055279787093,13.082995544425644]},"properties":{"id":"P1","class":"person","confidence":0.848}},{"type":"Feature","geometry":{"type":"Point","coordinates":[80.27063221647806,13.082765932369615]},"properties":{"id":"P2","class":"person","confidence":0.888}},{"type":"Feature","geometry":{"type":"Point","coordinates":[80.2710221496614,13.082841453305049]},"properties":{"id":"P3","class":"person","confidence":0.964}},{"type":"Feature","geometry":{"type":"Point","coordinates":[80.2705870925435,13.08289612583438]},"properties":{"id":"P4","class":"person","confidence":0.942}},{"type":"Feature","geometry":{"type":"Point","coordinates":[80.27108394547642,13.082719979965859]},"properties":{"id":"P5","class":"person","confidence":0.825}},{"type":"Feature","geometry":{"type":"Point","coordinates":[80.27063642424557,13.0828786366038]},"properties":{"id":"P6","class":"person","confidence":0.913}},{"type":"Feature","geometry":{"type":"Point","coordinates":[80.2710779958655,13.082452955573684]},"properties":{"id":"P7","class":"person","confidence":0.956}}]},"aiAssessment":null,"googleMapsApiKey":"AIzaSyDIB83yI_whwimaBXcJubQWgTMF5zwC-8k"}</script>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const W = 640, H = 400;
+    const LV = ["Undamaged", "Minor", "Major", "Destroyed"];
+    const LC = ["#10b981", "#f59e0b", "#f97316", "#ef4444"];
+    const rng = (s) => () => ((s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296);
+    const cl = (x, a, b) => Math.max(a, Math.min(b, x));
+    const rad = (d) => (d * Math.PI) / 180;
+    let S = null, mode = "post", customImgEl = null;
+
+    // Quota & Auth failure handling (Google Maps Platform Case A)
+    let gmpQuotaExceeded = false;
+    function triggerQuotaFallback(reason) {
+      gmpQuotaExceeded = true;
+      $("quota-banner").style.display = "block";
+      $("map-status").textContent = reason || "Google Maps unavailable or quota reached — showing ENU Metric Grid with full embedded WGS84 map data.";
+      setMapLayer("enu");
+    }
+    window.gm_authFailure = () => triggerQuotaFallback("Google Maps auth/referrer restriction on local file — showing ENU Metric Grid with full WGS84 map data.");
+    const origErr = console.error;
+    console.error = function (...args) {
+      origErr.apply(console, args);
+      const msg = args.map((a) => String(a)).join(" ");
+      if (msg.includes("OverQuotaMapError") || msg.includes("QuotaExceededError")) {
+        triggerQuotaFallback();
+      }
+    };
+
+    // Load embedded live/default mission + Google Maps georeferenced data
+    let EMBEDDED = null;
+    try {
+      const rawState = $("skyrelief-state").textContent.trim();
+      if (rawState && rawState !== "null") {
+        EMBEDDED = JSON.parse(rawState);
+      }
+    } catch (_) {
+      EMBEDDED = null;
+    }
+
+    if (EMBEDDED && EMBEDDED.params) {
+      $("freq").value = EMBEDDED.params.frequencyHz ?? 3.2;
+      $("band").value = EMBEDDED.params.sarBand ?? "X-Band (9.6 GHz)";
+      $("lat").value = EMBEDDED.params.lat ?? 13.0827;
+      $("lon").value = EMBEDDED.params.lng ?? 80.2707;
+      $("alt").value = EMBEDDED.params.altitudeM ?? 80;
+      $("fov").value = EMBEDDED.params.hfovDeg ?? 84;
+      $("yaw").value = EMBEDDED.params.yawDeg ?? 20;
+      $("pit").value = EMBEDDED.params.pitchDeg ?? -90;
+      $("rol").value = EMBEDDED.params.rollDeg ?? 0;
+    }
+
+    // Google Maps JS API state
+    let gMap = null;
+    let gAdvancedMarker = null;
+    let gLatLngBounds = null;
+    let gInfoWindow = null;
+    let gOverlays = [];
+    let gMapLoadedForKey = null;
+    let activeLayer = "hybrid";
+
+    function clearGoogleOverlays() {
+      gOverlays.forEach((ov) => {
+        if (ov && typeof ov.setMap === "function") ov.setMap(null);
+        else if (ov && "map" in ov) ov.map = null;
+      });
+      gOverlays = [];
+    }
+
+    function setMapLayer(layer) {
+      activeLayer = layer;
+      document.querySelectorAll("[data-layer]").forEach((b) => {
+        b.classList.toggle("on", b.dataset.layer === layer);
+      });
+      const stage = $("map-stage");
+      if (layer === "enu" || !gMap || gmpQuotaExceeded) {
+        stage.classList.add("enu");
+        if (S) drawVectorMap();
+        return;
+      }
+      stage.classList.remove("enu");
+      gMap.setMapTypeId(layer);
+    }
+
+    function loadGoogleMapsSdk(apiKey) {
+      return new Promise((resolve, reject) => {
+        if (window.google && window.google.maps && window.google.maps.importLibrary) {
+          resolve();
+          return;
+        }
+        if (gMapLoadedForKey === apiKey) {
+          resolve();
+          return;
+        }
+        gMapLoadedForKey = apiKey;
+        const script = document.createElement("script");
+        script.async = true;
+        script.defer = true;
+        script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}&libraries=marker&v=weekly&loading=async`;
+        script.onload = () => resolve();
+        script.onerror = () => reject(new Error("Failed to load Google Maps JS API"));
+        document.head.appendChild(script);
+      });
+    }
+
+    async function initGoogleMap(apiKey) {
+      if (!apiKey) {
+        $("key-bar").classList.add("show");
+        $("map-status").textContent = "Showing ENU Metric Grid with full embedded WGS84 map data. Add a Google Maps API key or open inside SkyRelief for live Google Satellite tiles.";
+        setMapLayer("enu");
+        return;
+      }
+
+      try {
+        await loadGoogleMapsSdk(apiKey);
+        const { Map } = await google.maps.importLibrary("maps");
+        const { LatLngBounds } = await google.maps.importLibrary("core");
+        const { AdvancedMarkerElement } = await google.maps.importLibrary("marker");
+
+        gAdvancedMarker = AdvancedMarkerElement;
+        gLatLngBounds = LatLngBounds;
+        gInfoWindow = new google.maps.InfoWindow();
+
+        gMap = new Map($("googlemap"), {
+          center: { lat: +$("lat").value, lng: +$("lon").value },
+          zoom: 18,
+          mapId: "DEMO_MAP_ID",
+          mapTypeId: activeLayer === "enu" ? "hybrid" : activeLayer,
+          gestureHandling: "greedy",
+          streetViewControl: false,
+          mapTypeControl: false,
+          internalUsageAttributionIds: ["gmp_mcp_codeassist_v1_aistudio"],
+        });
+
+        $("key-bar").classList.remove("show");
+        $("map-status").textContent = "Live Google Maps Satellite/Hybrid active with full georeferenced overlays & AdvancedMarkers.";
+        if (S) syncGoogleMapOverlays();
+      } catch (err) {
+        $("key-bar").classList.add("show");
+        $("map-status").textContent = "Unable to reach Google Maps online — showing ENU Metric Grid with full embedded WGS84 map data.";
+        setMapLayer("enu");
+      }
+    }
+
+    function syncGoogleMapOverlays() {
+      if (!gMap || !gAdvancedMarker || !S || gmpQuotaExceeded) return;
+      clearGoogleOverlays();
+
+      const showFov = $("tog-fov").checked;
+      const showZone = $("tog-zone").checked;
+      const showRoute = $("tog-route").checked;
+      const showPv = $("tog-pv").checked;
+
+      if (showFov && S.cor && S.cor.length >= 3) {
+        const poly = new google.maps.Polygon({
+          paths: S.cor.map((q) => ({ lat: q.lat, lng: q.lon ?? q.lng })),
+          strokeColor: "#06B6D4",
+          strokeOpacity: 0.9,
+          strokeWeight: 2,
+          fillColor: "#06B6D4",
+          fillOpacity: 0.08,
+          map: gMap,
+        });
+        gOverlays.push(poly);
+      }
+
+      if (showZone && S.triG && S.triG.length >= 3) {
+        const tri = new google.maps.Polygon({
+          paths: S.triG.map((q) => ({ lat: q.lat, lng: q.lon ?? q.lng })),
+          strokeColor: "#EF4444",
+          strokeOpacity: 0.95,
+          strokeWeight: 2.5,
+          fillColor: "#EF4444",
+          fillOpacity: 0.18,
+          map: gMap,
+        });
+        gOverlays.push(tri);
+      }
+
+      if (showRoute && S.route && S.route.length >= 2) {
+        const line = new google.maps.Polyline({
+          path: S.route.map((q) => ({ lat: q.lat, lng: q.lon ?? q.lng })),
+          strokeColor: "#10B981",
+          strokeOpacity: 0.95,
+          strokeWeight: 3,
+          map: gMap,
+        });
+        gOverlays.push(line);
+      }
+
+      const makeMarker = (pos, title, html, zIndex, infoHtml) => {
+        const el = document.createElement("div");
+        el.innerHTML = html;
+        const marker = new gAdvancedMarker({
+          map: gMap,
+          position: pos,
+          title,
+          zIndex,
+          content: el.firstElementChild,
+        });
+        marker.addListener("click", () => {
+          if (gInfoWindow) {
+            gInfoWindow.setContent(infoHtml);
+            gInfoWindow.open({ anchor: marker, map: gMap });
+          }
+        });
+        gOverlays.push(marker);
+      };
+
+      makeMarker(
+        { lat: S.p.lat, lng: S.p.lon },
+        "UAV GNSS Position",
+        `<div style="border:1px solid #67e8f9;background:#020617;color:#67e8f9;padding:2px 6px;border-radius:4px;font:600 10px monospace">UAV</div>`,
+        900,
+        `<div style="color:#0f172a;font-size:12px"><b>UAV Platform GNSS</b><br/>${S.p.lat.toFixed(6)}, ${S.p.lon.toFixed(6)}<br/>Alt ${S.p.alt} m · GSD ${S.gsd.toFixed(3)} m/px</div>`
+      );
+
+      if (S.staging) {
+        const sLon = S.staging.lon ?? S.staging.lng;
+        makeMarker(
+          { lat: S.staging.lat, lng: sLon },
+          "Emergency Staging Area",
+          `<div style="border:1px solid #6ee7b7;background:#022c22;color:#6ee7b7;padding:2px 6px;border-radius:4px;font:600 10px monospace">STAGING</div>`,
+          850,
+          `<div style="color:#0f172a;font-size:12px"><b>Emergency Response Staging</b><br/>${S.staging.lat.toFixed(6)}, ${sLon.toFixed(6)}</div>`
+        );
+      }
+
+      const rankById = {};
+      S.T.forEach((t, idx) => { rankById[t.b.id] = idx + 1; });
+
+      S.B.forEach((b) => {
+        const bLon = b.g.lon ?? b.g.lng;
+        const rank = rankById[b.id];
+        const col = LC[b.lv];
+        const txtCol = b.lv === 1 ? "#0f172a" : "#ffffff";
+        const badge = rank
+          ? `<div style="min-width:22px;height:22px;padding:0 4px;border-radius:3px;border:1px solid #020617;background:${col};color:${txtCol};display:flex;align-items:center;justify-content:center;font:700 10px monospace">#${rank}</div>`
+          : `<div style="width:14px;height:14px;border-radius:2px;border:1px solid #020617;background:${col}"></div>`;
+        makeMarker(
+          { lat: b.g.lat, lng: bLon },
+          `${b.id} (${LV[b.lv]})`,
+          badge,
+          rank ? 700 - rank : 300 + b.lv * 20,
+          `<div style="color:#0f172a;font-size:12px"><b>${b.id} · BUILDING</b><br/>${b.g.lat.toFixed(6)}, ${bLon.toFixed(6)}<br/>Damage: ${LV[b.lv]} (${Math.round(b.d * 100)}%)</div>`
+        );
+      });
+
+      if (showPv) {
+        S.V.forEach((v) => {
+          const vLon = v.g.lon ?? v.g.lng;
+          makeMarker(
+            { lat: v.g.lat, lng: vLon },
+            `${v.id} Vehicle`,
+            `<div style="width:10px;height:10px;border-radius:2px;border:1px solid #020617;background:#ec4899"></div>`,
+            200,
+            `<div style="color:#0f172a;font-size:12px"><b>${v.id} · VEHICLE</b><br/>${v.g.lat.toFixed(6)}, ${vLon.toFixed(6)}<br/>Status: ${v.dmg ? "Affected / Blocked" : "Clear"}</div>`
+          );
+        });
+        S.P.forEach((p) => {
+          const pLon = p.g.lon ?? p.g.lng;
+          makeMarker(
+            { lat: p.g.lat, lng: pLon },
+            `${p.id} Person`,
+            `<div style="width:10px;height:10px;border-radius:999px;border:1px solid #020617;background:#facc15"></div>`,
+            250,
+            `<div style="color:#0f172a;font-size:12px"><b>${p.id} · PERSON</b><br/>${p.g.lat.toFixed(6)}, ${pLon.toFixed(6)}<br/>Nearest: ${p.b ? p.b.id : "—"}</div>`
+          );
+        });
+      }
+
+      if (gLatLngBounds && S.cor && S.cor.length >= 3) {
+        const bounds = new gLatLngBounds();
+        S.cor.forEach((q) => bounds.extend({ lat: q.lat, lng: q.lon ?? q.lng }));
+        if (S.staging) bounds.extend({ lat: S.staging.lat, lng: S.staging.lon ?? S.staging.lng });
+        gMap.fitBounds(bounds, 32);
+      }
+    }
+
+    document.querySelectorAll("[data-layer]").forEach((btn) => {
+      btn.onclick = () => setMapLayer(btn.dataset.layer);
+    });
+    $("btn-center").onclick = () => {
+      if (gMap && S && activeLayer !== "enu") gMap.panTo({ lat: S.p.lat, lng: S.p.lon });
+      else if (S) drawVectorMap();
+    };
+    $("btn-fit").onclick = () => {
+      if (gMap && gLatLngBounds && S && S.cor && S.cor.length >= 3 && activeLayer !== "enu") {
+        const bounds = new gLatLngBounds();
+        S.cor.forEach((q) => bounds.extend({ lat: q.lat, lng: q.lon ?? q.lng }));
+        if (S.staging) bounds.extend({ lat: S.staging.lat, lng: S.staging.lon ?? S.staging.lng });
+        gMap.fitBounds(bounds, 32);
+      } else if (S) {
+        drawVectorMap();
+      }
+    };
+    ["tog-fov", "tog-zone", "tog-route", "tog-pv"].forEach((id) => {
+      $(id).onchange = () => {
+        if (gMap && !gmpQuotaExceeded) syncGoogleMapOverlays();
+        if (S) drawVectorMap();
+      };
+    });
+    $("btn-apply-key").onclick = () => {
+      const k = $("gmp-key-input").value.trim();
+      if (!k) return;
+      try { localStorage.setItem("skyrelief_gmp_key", k); } catch (_) {}
+      gmpQuotaExceeded = false;
+      $("quota-banner").style.display = "none";
+      activeLayer = "hybrid";
+      initGoogleMap(k);
+    };
+
+    function classify(f) {
+      return f < 0.5
+        ? { t: "flood", n: "Flood / tsunami (long-period water-level band)" }
+        : f <= 10
+          ? { t: "quake", n: "Earthquake (seismic band)" }
+          : { t: "blast", n: "Explosion / collapse (acoustic–infrasound band)" };
+    }
+    function showClass() {
+      const c = classify(+$("freq").value);
+      $("fclass").textContent = "→ " + c.n;
+    }
+    $("freq").oninput = showClass;
+    showClass();
+
+    function gen(type, seed) {
+      const r = rng(seed), B = [], V = [], P = [];
+      const ec = { x: 150 + r() * 340, y: 100 + r() * 200 };
+      const R = type === "blast" ? 190 : 300, wl = H * 0.55;
+      const pal = ["#b0705a", "#8d8f93", "#c9b79c", "#9a5b4f", "#7f8c99"];
+      for (let i = 0; i < 5; i++) {
+        for (let j = 0; j < 3; j++) {
+          const cx = 70 + i * 125 + (r() - 0.5) * 14;
+          const cy = 65 + j * 125 + (r() - 0.5) * 14;
+          const w = 50 + r() * 36, h = 40 + r() * 34;
+          const d = type === "flood"
+            ? cl(((cy - wl) / (H - wl)) * 1.3 + (r() - 0.5) * 0.25, 0, 1)
+            : cl(1 - Math.hypot(cx - ec.x, cy - ec.y) / R + (r() - 0.5) * 0.35, 0, 1);
+          B.push({
+            id: "B" + (B.length + 1), cls: "building", x: cx - w / 2, y: cy - h / 2, w, h, cx, cy, d,
+            lv: d < 0.25 ? 0 : d < 0.5 ? 1 : d < 0.75 ? 2 : 3,
+            col: pal[Math.floor(r() * 5)],
+            rub: Array.from({ length: 9 }, () => [r(), r()]),
+          });
+        }
+      }
+      for (let k = 0; k < 13; k++) {
+        const hz = r() < 0.5;
+        const x = hz ? 30 + r() * 580 : 132.5 + 125 * Math.floor(r() * 4);
+        const y = hz ? (r() < 0.5 ? 127.5 : 252.5) : 30 + r() * 340;
+        const dmg = type === "flood" ? y > wl : Math.hypot(x - ec.x, y - ec.y) < R * 0.45;
+        V.push({ id: "V" + (k + 1), cls: "vehicle", cx: x, cy: y, w: hz ? 18 : 9, h: hz ? 9 : 18, dmg, col: ["#d33", "#36c", "#ddd", "#222", "#eb3"][k % 5] });
+      }
+      B.forEach((b) => {
+        if (b.lv >= 2) {
+          const n = b.lv === 3 ? 1 + Math.floor(r() * 3) : Math.floor(r() * 3);
+          for (let k = 0; k < n; k++) {
+            P.push({ cls: "person", cx: cl(b.x + (r() * 1.4 - 0.2) * b.w, 4, W - 4), cy: cl(b.y + (r() * 1.4 - 0.2) * b.h, 4, H - 4), w: 7, h: 7 });
+          }
+        }
+      });
+      for (let k = 0; k < 4; k++) P.push({ cls: "person", cx: 30 + r() * 580, cy: 127.5 + (r() < 0.5 ? 0 : 125), w: 7, h: 7 });
+      P.forEach((p, i) => (p.id = "P" + (i + 1)));
+      [...B, ...V, ...P].forEach((o) => { o.conf = 0.78 + r() * 0.2; o.cx = o.cx ?? o.x + o.w / 2; o.cy = o.cy ?? o.y + o.h / 2; });
+      return { type, B, V, P, ec, R, wl, r };
+    }
+
+    function draw(m) {
+      const c = $("cv").getContext("2d"), s = S;
+      if (customImgEl) {
+        c.drawImage(customImgEl, 0, 0, W, H);
+      } else {
+        c.fillStyle = m === "thermal" ? "#10101a" : m === "sar" ? "#0b141a" : "#6b7f5a";
+        c.fillRect(0, 0, W, H);
+        c.fillStyle = m === "thermal" ? "#1c1c2c" : m === "sar" ? "#112029" : "#4e4e52";
+        for (let k = 0; k < 4; k++) c.fillRect(132.5 + 125 * k - 9, 0, 18, H);
+        for (let j = 0; j < 2; j++) c.fillRect(0, 127.5 + 125 * j - 9, W, 18);
+        const post = m !== "pre";
+        s.B.forEach((b) => {
+          const lv = post ? b.lv : 0;
+          if (m === "thermal") c.fillStyle = lv === 3 ? "#8a5030" : "#3a3a55";
+          else if (m === "sar") c.fillStyle = lv === 3 ? "#3b5866" : "#658899";
+          else if (m === "change") c.fillStyle = "#888";
+          else c.fillStyle = lv === 3 ? "#6d6258" : b.col;
+          c.fillRect(b.x, b.y, b.w, b.h);
+          if (m === "post" || m === "thermal" || m === "sar") {
+            if (lv >= 2) { c.fillStyle = "rgba(30,20,15,.55)"; c.fillRect(b.x + b.w * 0.1, b.y + b.h * 0.15, b.w * 0.5, b.h * 0.5); }
+            if (lv === 3) { c.fillStyle = m === "thermal" ? "#c47a3a" : m === "sar" ? "#1e323d" : "#8b7d6b"; b.rub.forEach((q) => c.fillRect(b.x + q[0] * b.w - 5, b.y + q[1] * b.h - 4, 10, 8)); }
+            if (lv === 1) { c.strokeStyle = "rgba(0,0,0,.6)"; c.beginPath(); c.moveTo(b.x + 4, b.y + 4); c.lineTo(b.x + b.w * 0.5, b.y + b.h * 0.6); c.stroke(); }
+          }
+        });
+        if (m === "change") {
+          s.B.forEach((b) => {
+            if (b.d < 0.1) return;
+            const r = Math.max(b.w, b.h) * 0.9, g = c.createRadialGradient(b.cx, b.cy, 0, b.cx, b.cy, r);
+            const col = b.d < 0.5 ? "230,180,0" : b.d < 0.75 ? "230,110,0" : "210,30,30";
+            g.addColorStop(0, `rgba(${col},${0.35 + b.d * 0.55})`);
+            g.addColorStop(1, `rgba(${col},0)`);
+            c.fillStyle = g; c.beginPath(); c.arc(b.cx, b.cy, r, 0, 7); c.fill();
+          });
+          if (s.type === "flood") {
+            const g = c.createLinearGradient(0, s.wl, 0, H);
+            g.addColorStop(0, "rgba(40,120,220,.15)"); g.addColorStop(1, "rgba(40,120,220,.45)");
+            c.fillStyle = g; c.fillRect(0, s.wl, W, H - s.wl);
+          }
+          s.B.forEach((b) => {
+            c.strokeStyle = LC[b.lv]; c.lineWidth = 1.5; c.strokeRect(b.x, b.y, b.w, b.h);
+            c.fillStyle = "#fff"; c.font = "bold 10px sans-serif"; c.fillText(Math.round(b.d * 100) + "%", b.x + 3, b.y + 11);
+          });
+          c.lineWidth = 1;
+        }
+        s.V.forEach((v) => { c.fillStyle = m === "thermal" ? (v.dmg ? "#ff9a2e" : "#55556a") : m === "sar" ? "#38bdf8" : v.col; c.fillRect(v.cx - v.w / 2, v.cy - v.h / 2, v.w, v.h); });
+        if (m === "post" || m === "thermal" || m === "sar") {
+          if (s.type === "flood") { c.fillStyle = m === "thermal" ? "rgba(20,40,110,.6)" : "rgba(40,120,200,.45)"; c.fillRect(0, s.wl, W, H - s.wl); }
+          if (s.type === "blast") {
+            const g = c.createRadialGradient(s.ec.x, s.ec.y, 5, s.ec.x, s.ec.y, 70);
+            g.addColorStop(0, m === "thermal" ? "rgba(255,230,120,.95)" : "rgba(20,15,10,.8)"); g.addColorStop(1, "rgba(0,0,0,0)");
+            c.fillStyle = g; c.fillRect(0, 0, W, H);
+          }
+          if (s.type === "quake") {
+            c.strokeStyle = "rgba(0,0,0,.7)"; c.lineWidth = 2; c.beginPath();
+            c.moveTo(s.ec.x - 90, s.ec.y - 60); c.lineTo(s.ec.x - 20, s.ec.y); c.lineTo(s.ec.x + 10, s.ec.y + 30); c.lineTo(s.ec.x + 100, s.ec.y + 70);
+            c.stroke(); c.lineWidth = 1;
+          }
+          s.P.forEach((p) => { c.fillStyle = m === "thermal" ? "#ffe066" : "#f4c07a"; c.beginPath(); c.arc(p.cx, p.cy, m === "thermal" ? 5 : 3, 0, 7); c.fill(); });
+        }
+        if (m === "change" && s.tri) {
+          c.save(); c.fillStyle = "rgba(255,60,60,.18)"; c.strokeStyle = "#ff3b3b"; c.lineWidth = 2.5; c.setLineDash([8, 5]);
+          c.beginPath(); s.tri.forEach((q, i) => (i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]))); c.closePath(); c.fill(); c.stroke(); c.setLineDash([]);
+          const tx = s.tri.reduce((a, q) => a + q[0], 0) / 3, ty = s.tri.reduce((a, q) => a + q[1], 0) / 3;
+          const t = Math.round(s.triArea).toLocaleString() + " m²";
+          c.font = "bold 13px sans-serif"; c.fillStyle = "#000";
+          c.fillRect(tx - 4 - c.measureText(t).width / 2, ty - 14, c.measureText(t).width + 8, 20);
+          c.fillStyle = "#fff"; c.fillText(t, tx - c.measureText(t).width / 2, ty + 1); c.restore();
+        }
+      }
+      if ($("det").checked && m !== "change") {
+        const cc = { building: "#06b6d4", vehicle: "#f472b6", person: "#facc15" };
+        [...s.B, ...s.V, ...s.P].forEach((o) => {
+          if (o.cls === "building" && m === "pre") return;
+          if (o.cls === "person" && m === "pre") return;
+          c.strokeStyle = cc[o.cls]; c.lineWidth = 1.5;
+          const w = o.w + (o.cls === "person" ? 5 : 0), h = o.h + (o.cls === "person" ? 5 : 0);
+          c.strokeRect(o.cx - w / 2, o.cy - h / 2, w, h);
+          c.fillStyle = cc[o.cls]; c.font = "9px monospace";
+          c.fillText(o.id + " " + Math.round(o.conf * 100) + "%", o.cx - w / 2, o.cy - h / 2 - 2);
+        });
+        c.lineWidth = 1;
+      }
+    }
+
+    const mm = (A, v) => A.map((r) => r[0] * v[0] + r[1] * v[1] + r[2] * v[2]);
+    function geoRef(u, v, p) {
+      const f = W / 2 / Math.tan(rad(p.fov / 2)), x = (u - W / 2) / f, y = (v - H / 2) / f;
+      const b = [1, x, y], C = (a) => Math.cos(rad(a)), Sn = (a) => Math.sin(rad(a));
+      const Rx = [[1, 0, 0], [0, C(p.rol), -Sn(p.rol)], [0, Sn(p.rol), C(p.rol)]];
+      const Ry = [[C(p.pit), 0, Sn(p.pit)], [0, 1, 0], [-Sn(p.pit), 0, C(p.pit)]];
+      const Rz = [[C(p.yaw), -Sn(p.yaw), 0], [Sn(p.yaw), C(p.yaw), 0], [0, 0, 1]];
+      const d = mm(Rz, mm(Ry, mm(Rx, b)));
+      if (d[2] <= 1e-6) return null;
+      const t = p.alt / d[2], N = t * d[0], E = t * d[1];
+      return { N, E, lat: p.lat + N / 111320, lon: p.lon + E / (111320 * Math.cos(rad(p.lat))) };
+    }
+    const rd = () => ({ f: +$("freq").value, lat: +$("lat").value, lon: +$("lon").value, alt: +$("alt").value, fov: +$("fov").value, yaw: +$("yaw").value, pit: +$("pit").value, rol: +$("rol").value });
+    function log(tool, msg) { const l = $("log"); l.innerHTML += `<div><b>${tool}</b> ${msg}</div>`; l.scrollTop = 1e9; }
+
+    function triZone(bl) {
+      if (!bl.length) return { v: null, g: null, area: 0 };
+      const P = [];
+      bl.forEach((b) => [[b.x, b.y], [b.x + b.w, b.y], [b.x, b.y + b.h], [b.x + b.w, b.y + b.h]].forEach((q) => P.push(q)));
+      const cx = P.reduce((a, q) => a + q[0], 0) / P.length, cy = P.reduce((a, q) => a + q[1], 0) / P.length;
+      let best = null;
+      for (let a = 0; a < 120; a++) {
+        const n = [0, 1, 2].map((i) => { const t = rad(a + i * 120); return [Math.cos(t), Math.sin(t)]; });
+        const r = Math.max(...P.map((q) => Math.max(...n.map((m) => (q[0] - cx) * m[0] + (q[1] - cy) * m[1]))));
+        if (!best || r < best.r) best = { r, n };
+      }
+      const L = best.n.map((m) => [m[0], m[1], m[0] * cx + m[1] * cy + best.r]);
+      const v = [0, 1, 2].map((i) => {
+        const A = L[i], B = L[(i + 1) % 3], d = A[0] * B[1] - A[1] * B[0];
+        return [(A[2] * B[1] - A[1] * B[2]) / d, (A[0] * B[2] - A[2] * B[0]) / d];
+      });
+      const g = v.map((q) => geoRef(q[0], q[1], S.p));
+      const area = g.every((q) => q)
+        ? Math.abs((g[1].E - g[0].E) * (g[2].N - g[0].N) - (g[2].E - g[0].E) * (g[1].N - g[0].N)) / 2
+        : 0;
+      return { v, g: g.every((q) => q) ? g : null, area };
+    }
+
+    function kpis(bl, cnt, preTriG, preTriArea) {
+      const s = S, tr = triZone(bl);
+      s.tri = tr.v;
+      s.triG = preTriG || tr.g;
+      s.triArea = typeof preTriArea === "number" ? preTriArea : tr.area;
+      const risk = s.P.filter((q) => q.b.lv >= 2).length;
+      const K = [
+        [s.B.length, "buildings detected"],
+        [Math.round((100 * bl.length) / s.B.length) + "%", "buildings damaged"],
+        [cnt[3] + cnt[2], "major / destroyed"],
+        [Math.round(s.triArea).toLocaleString() + " m²", "affected zone (triangle)"],
+        [s.V.filter((v) => v.dmg).length + "/" + s.V.length, "vehicles hit"],
+        [risk + "/" + s.P.length, "people at risk"],
+      ];
+      $("kpi").innerHTML = K.map((k) => `<div class="kpi"><div>${k[0]}</div><span>${k[1]}</span></div>`).join("");
+    }
+
+    function tables(T) {
+      $("plan").innerHTML =
+        `<table><tr><th>#</th><th>Target</th><th>Lat, Lon</th><th>Damage</th><th>People</th><th>Score</th><th>Action</th><th>Unit</th></tr>` +
+        T.map((t, i) => `<tr><td>${i + 1}</td><td>${t.b.id}</td><td>${t.b.g.lat.toFixed(5)}, ${(t.b.g.lon ?? t.b.g.lng).toFixed(5)}</td><td style="color:${LC[t.b.lv]}">${LV[t.b.lv]}</td><td>${t.ppl}</td><td><b>${t.sc}</b></td><td>${t.act}</td><td>${t.res}</td></tr>`).join("") +
+        `</table>`;
+      $("geo").innerHTML =
+        `<table><tr><th>ID</th><th>Class</th><th>Pixel (u,v)</th><th>Lat</th><th>Lon</th><th>±m</th><th>Conf</th><th>Damage</th></tr>` +
+        [...S.B, ...S.V, ...S.P].map((o) => `<tr><td>${o.id}</td><td>${o.cls}</td><td>${o.cx.toFixed(0)}, ${o.cy.toFixed(0)}</td><td>${o.g.lat.toFixed(6)}</td><td>${(o.g.lon ?? o.g.lng).toFixed(6)}</td><td>${S.err.toFixed(1)}</td><td>${Math.round(o.conf * 100)}%</td><td>${o.cls === "building" ? LV[o.lv] : o.cls === "vehicle" ? (o.dmg ? "Affected" : "OK") : o.b.lv >= 2 ? "At risk" : "–"}</td></tr>`).join("") +
+        `</table>`;
+    }
+
+    function drawVectorMap() {
+      const vc = $("vectormap");
+      const ctx = vc.getContext("2d");
+      const w = vc.width, h = vc.height;
+      ctx.fillStyle = "#07090e";
+      ctx.fillRect(0, 0, w, h);
+
+      if (!S) return;
+      const showFov = $("tog-fov").checked;
+      const showZone = $("tog-zone").checked;
+      const showRoute = $("tog-route").checked;
+      const showPv = $("tog-pv").checked;
+
+      const pts = [
+        ...S.B.map((o) => o.g),
+        ...S.V.map((o) => o.g),
+        ...S.P.map((o) => o.g),
+        ...(S.cor || []),
+        ...(S.triG || []),
+        S.staging,
+        { N: 0, E: 0, lat: S.p.lat, lon: S.p.lon }
+      ].filter(Boolean);
+
+      const minN = Math.min(...pts.map((q) => q.N)) - 15;
+      const maxN = Math.max(...pts.map((q) => q.N)) + 15;
+      const minE = Math.min(...pts.map((q) => q.E)) - 15;
+      const maxE = Math.max(...pts.map((q) => q.E)) + 15;
+      const scale = Math.min((w - 36) / Math.max(1, maxE - minE), (h - 36) / Math.max(1, maxN - minN));
+      const toX = (q) => 18 + (q.E - minE) * scale;
+      const toY = (q) => h - 18 - (q.N - minN) * scale;
+
+      ctx.strokeStyle = "#162033";
+      ctx.lineWidth = 1;
+      for (let m = Math.ceil(minE / 50) * 50; m < maxE; m += 50) {
+        ctx.beginPath(); ctx.moveTo(toX({ E: m }), 0); ctx.lineTo(toX({ E: m }), h); ctx.stroke();
+      }
+      for (let m = Math.ceil(minN / 50) * 50; m < maxN; m += 50) {
+        ctx.beginPath(); ctx.moveTo(0, toY({ N: m })); ctx.lineTo(w, toY({ N: m })); ctx.stroke();
+      }
+
+      if (showFov && S.cor && S.cor.length >= 3) {
+        ctx.fillStyle = "rgba(6, 182, 212, 0.08)";
+        ctx.strokeStyle = "#06b6d4";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        S.cor.forEach((q, i) => (i ? ctx.lineTo(toX(q), toY(q)) : ctx.moveTo(toX(q), toY(q))));
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+      }
+
+      if (showZone && S.triG && S.triG.length >= 3) {
+        ctx.fillStyle = "rgba(239, 68, 68, 0.16)";
+        ctx.strokeStyle = "#ef4444";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        S.triG.forEach((q, i) => (i ? ctx.lineTo(toX(q), toY(q)) : ctx.moveTo(toX(q), toY(q))));
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      if (showRoute && S.route && S.route.length >= 2) {
+        ctx.strokeStyle = "#10b981";
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        S.route.forEach((q, i) => (i ? ctx.lineTo(toX(q), toY(q)) : ctx.moveTo(toX(q), toY(q))));
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      S.B.forEach((b) => {
+        ctx.fillStyle = LC[b.lv];
+        ctx.fillRect(toX(b.g) - 5, toY(b.g) - 5, 10, 10);
+      });
+      if (showPv) {
+        S.V.forEach((v) => {
+          ctx.fillStyle = "#f472b6";
+          ctx.fillRect(toX(v.g) - 2.5, toY(v.g) - 2.5, 5, 5);
+        });
+        S.P.forEach((p) => {
+          ctx.fillStyle = "#facc15";
+          ctx.beginPath(); ctx.arc(toX(p.g), toY(p.g), 2.5, 0, Math.PI * 2); ctx.fill();
+        });
+      }
+
+      if (S.staging) {
+        ctx.fillStyle = "#10b981";
+        ctx.fillRect(toX(S.staging) - 5, toY(S.staging) - 5, 10, 10);
+        ctx.fillStyle = "#e2e8f0"; ctx.font = "10px monospace";
+        ctx.fillText("STAGING", toX(S.staging) + 8, toY(S.staging) + 3);
+      }
+
+      S.T.forEach((t, idx) => {
+        const x = toX(t.b.g), y = toY(t.b.g) - 11;
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath(); ctx.arc(x, y, 7, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#07090e"; ctx.font = "bold 9px monospace";
+        ctx.fillText(String(idx + 1), x - 3, y + 3);
+      });
+
+      ctx.fillStyle = "#06b6d4";
+      ctx.beginPath(); ctx.arc(toX({ N: 0, E: 0 }), toY({ N: 0, E: 0 }), 5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#e2e8f0"; ctx.font = "10px monospace";
+      ctx.fillText(`ENU Grid · UAV (${S.p.lat.toFixed(4)}, ${S.p.lon.toFixed(4)})`, 10, 16);
+    }
+
+    function renderRealMap(T, p, preCor, preStaging, preRoute) {
+      const cor = preCor && preCor.length >= 3
+        ? preCor
+        : [[0, 0], [W, 0], [W, H], [0, H]].map((q) => geoRef(q[0], q[1], p)).filter(Boolean);
+      S.cor = cor;
+
+      const all = [...S.B, ...S.V, ...S.P];
+      const minN = Math.min(...all.map((o) => o.g.N)) - 15;
+      const minE = Math.min(...all.map((o) => o.g.E)) - 15;
+      const staging = preStaging || {
+        lat: p.lat + minN / 111320,
+        lon: p.lon + minE / (111320 * Math.cos(rad(p.lat))),
+        N: minN,
+        E: minE,
+      };
+      S.staging = staging;
+
+      let ord = preRoute;
+      if (!ord || ord.length < 2) {
+        let cur = staging, left = T.map((t) => t.b.g);
+        ord = [staging];
+        while (left.length) {
+          left.sort((a, b) => Math.hypot(a.N - cur.N, a.E - cur.E) - Math.hypot(b.N - cur.N, b.E - cur.E));
+          cur = left.shift();
+          ord.push(cur);
+        }
+      }
+      S.route = ord;
+
+      const sLon = staging.lon ?? staging.lng;
+      $("map-coords").textContent =
+        `Google Maps WGS84 ${p.lat.toFixed(5)}, ${p.lon.toFixed(5)} · FOV Footprint ${cor.length} corners · ${T.length} ranked targets · Staging ${staging.lat.toFixed(5)}, ${sLon.toFixed(5)}`;
+
+      drawVectorMap();
+      if (gMap && !gmpQuotaExceeded) {
+        syncGoogleMapOverlays();
+      }
+    }
+
+    function buildGeoJson() {
+      if (EMBEDDED && EMBEDDED.geojson && EMBEDDED.geojson.features && EMBEDDED.geojson.features.length) {
+        return EMBEDDED.geojson;
+      }
+      if (!S) return { type: "FeatureCollection", features: [] };
+      const features = [];
+      if (S.cor && S.cor.length >= 3) {
+        const ring = [...S.cor, S.cor[0]].map((q) => [q.lon ?? q.lng, q.lat]);
+        features.push({ type: "Feature", geometry: { type: "Polygon", coordinates: [ring] }, properties: { id: "uav_fov_footprint" } });
+      }
+      if (S.triG && S.triG.length >= 3) {
+        const ring = [...S.triG, S.triG[0]].map((q) => [q.lon ?? q.lng, q.lat]);
+        features.push({ type: "Feature", geometry: { type: "Polygon", coordinates: [ring] }, properties: { id: "affected_damage_zone", areaM2: Math.round(S.triArea) } });
+      }
+      if (S.route && S.route.length >= 2) {
+        features.push({ type: "Feature", geometry: { type: "LineString", coordinates: S.route.map((q) => [q.lon ?? q.lng, q.lat]) }, properties: { id: "emergency_response_route" } });
+      }
+      [...S.B, ...S.V, ...S.P].forEach((o) => {
+        if (!o.g) return;
+        features.push({
+          type: "Feature",
+          geometry: { type: "Point", coordinates: [o.g.lon ?? o.g.lng, o.g.lat] },
+          properties: { id: o.id, class: o.cls, confidence: Number(o.conf.toFixed(3)), damage: o.cls === "building" ? LV[o.lv] : undefined }
+        });
+      });
+      return { type: "FeatureCollection", features };
+    }
+
+    $("btn-geojson").onclick = () => {
+      const blob = new Blob([JSON.stringify(buildGeoJson(), null, 2)], { type: "application/geo+json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `skyrelief-google-map-data-${Date.now()}.geojson`;
+      a.click();
+      URL.revokeObjectURL(url);
+    };
+
+    function runFromEmbedded() {
+      const p = rd(), c = classify(p.f);
+      const fpx = W / 2 / Math.tan(rad(p.fov / 2)), gsd = p.alt / fpx, err = Math.hypot(1.5, p.alt * Math.tan(rad(0.5)), gsd);
+      const bMap = {};
+      const B = (EMBEDDED.buildings || []).map((b) => {
+        const obj = { ...b, g: b.geo ? { ...b.geo, lon: b.geo.lng ?? b.geo.lon } : geoRef(b.cx, b.cy, p) };
+        bMap[obj.id] = obj;
+        return obj;
+      });
+      const V = (EMBEDDED.vehicles || []).map((v) => ({ ...v, g: v.geo ? { ...v.geo, lon: v.geo.lng ?? v.geo.lon } : geoRef(v.cx, v.cy, p) }));
+      const P = (EMBEDDED.people || []).map((q) => ({
+        ...q,
+        g: q.geo ? { ...q.geo, lon: q.geo.lng ?? q.geo.lon } : geoRef(q.cx, q.cy, p),
+        b: (q.nearestBuildingId && bMap[q.nearestBuildingId]) || B[0]
+      }));
+
+      S = {
+        type: EMBEDDED.type || c.t,
+        B, V, P,
+        ec: EMBEDDED.epicenter || { x: 320, y: 200 },
+        R: EMBEDDED.radiusPx || 260,
+        wl: EMBEDDED.waterlineY || H * 0.55,
+        p, gsd, err
+      };
+      const bl = B.filter((b) => b.lv >= 1), cnt = [0, 1, 2, 3].map((l) => B.filter((b) => b.lv === l).length);
+      const R = ["SAR Alpha", "SAR Bravo", "Medical 1", "Engineering", "Medical 2", "Recon UAV", "Logistics", "Police cordon"];
+      const T = (EMBEDDED.priorityTargets || []).map((t, i) => ({
+        b: bMap[t.buildingId] || B[0],
+        ppl: t.peopleAtRisk,
+        veh: t.damagedVehicles,
+        sc: t.score,
+        act: t.action,
+        res: t.unit || R[i] || "Support"
+      }));
+      S.T = T;
+
+      $("log").innerHTML = "";
+      log("google_maps_data()", `Loaded ${B.length} buildings, ${V.length} vehicles, ${P.length} people + Google Maps polygons/route at ${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}`);
+      if (EMBEDDED.aiAssessment) {
+        const ai = EMBEDDED.aiAssessment;
+        const box = $("ai-box");
+        box.style.display = "block";
+        box.innerHTML = `<strong>Gemini AI Assessment:</strong> ${ai.executiveSummary || ""}<br/><strong>Spectral Insight:</strong> ${ai.spectralPhysicsInsight || ""}<br/><strong>Georeferencing Audit:</strong> ${ai.georeferencingVerification || ""}`;
+      }
+
+      if (EMBEDDED.customImageUrl) {
+        const img = new Image();
+        img.onload = () => { customImgEl = img; draw(mode); };
+        img.src = EMBEDDED.customImageUrl;
+      }
+
+      mode = "post"; syncModes(); draw(mode);
+      kpis(bl, cnt, EMBEDDED.triangleGeo, EMBEDDED.triangleAreaM2);
+      tables(T);
+      renderRealMap(T, p, EMBEDDED.footprintGeo, EMBEDDED.stagingGeo, EMBEDDED.routeGeo);
+    }
+
+    function run() {
+      const p = rd(), c = classify(p.f);
+      $("log").innerHTML = ""; $("run").disabled = true;
+      S = gen(c.t, Math.floor(p.f * 1000) + 7);
+      const fpx = W / 2 / Math.tan(rad(p.fov / 2)), gsd = p.alt / fpx, err = Math.hypot(1.5, p.alt * Math.tan(rad(0.5)), gsd);
+      log("classify_frequency()", `${p.f} Hz · ${$("band").value} → ${c.n}`);
+      log("detect_objects()", `Deep learning detector → ${S.B.length} buildings, ${S.V.length} vehicles, ${S.P.length} people`);
+      mode = "post"; syncModes(); draw(mode);
+      log("georeference()", `pinhole f=${fpx.toFixed(0)} px, GSD=${gsd.toFixed(3)} m/px, est. error ±${err.toFixed(1)} m`);
+      const all = [...S.B, ...S.V, ...S.P]; let bad = 0;
+      all.forEach((o) => { o.g = geoRef(o.cx, o.cy, p); if (!o.g) bad++; });
+      if (bad) { log("georeference()", "camera not looking at ground — adjust pitch"); $("run").disabled = false; return; }
+      const bl = S.B.filter((b) => b.lv >= 1), cnt = [0, 1, 2, 3].map((l) => S.B.filter((b) => b.lv === l).length);
+      log("assess_damage()", `${cnt[3]} destroyed, ${cnt[2]} major, ${cnt[1]} minor, ${cnt[0]} undamaged`);
+      const dm = (a, b) => Math.hypot(a.g.N - b.g.N, a.g.E - b.g.E), near = (o) => S.B.reduce((m, b) => (dm(o, b) < dm(o, m) ? b : m));
+      S.P.forEach((q) => (q.b = near(q))); S.V.forEach((v) => (v.b = near(v)));
+      const T = bl.map((b) => {
+        const ppl = S.P.filter((q) => q.b === b && dm(q, b) < 30).length, veh = S.V.filter((v) => v.b === b && v.dmg).length;
+        const sc = Math.round(100 * (0.5 * b.d + 0.4 * Math.min(1, ppl / 3) + 0.1 * Math.min(1, veh / 2)));
+        let act = b.lv === 3 && ppl ? "Urban search & rescue, thermal sweep" : b.lv === 3 ? "Structural survey, cordon off" : b.lv === 2 && ppl ? "Triage & evacuate casualties" : "Inspect / monitor";
+        if (S.type === "flood" && ppl) act = "Boat / swift-water rescue";
+        if (S.type === "blast" && b.lv >= 2) act += " + fire/HazMat check";
+        return { b, ppl, veh, sc, act };
+      }).sort((a, b) => b.sc - a.sc).slice(0, 8);
+      const R = ["SAR Alpha", "SAR Bravo", "Medical 1", "Engineering", "Medical 2", "Recon UAV", "Logistics", "Police cordon"];
+      T.forEach((t, i) => (t.res = R[i]));
+      log("plan_response()", `${T.length} targets ranked; plotted on Google Maps & ENU Metric Grid`);
+      S.T = T; S.p = p; S.gsd = gsd; S.err = err;
+      kpis(bl, cnt); tables(T); renderRealMap(T, p);
+      $("run").disabled = false;
+    }
+
+    function syncModes() { document.querySelectorAll("#modes .s").forEach((b) => b.classList.toggle("on", b.dataset.m === mode)); }
+    document.querySelectorAll("#modes .s").forEach((b) => (b.onclick = () => { mode = b.dataset.m; syncModes(); if (S) draw(mode); }));
+    $("det").onchange = () => S && draw(mode);
+    $("run").onclick = () => { EMBEDDED = null; customImgEl = null; run(); };
+
+    if (EMBEDDED) {
+      runFromEmbedded();
+    } else {
+      run();
+    }
+
+    let savedKey = "";
+    try { savedKey = localStorage.getItem("skyrelief_gmp_key") || ""; } catch (_) {}
+    const runtimeKey = (EMBEDDED && EMBEDDED.googleMapsApiKey) || savedKey;
+    initGoogleMap(runtimeKey);
+  </script>
+</body>
+</html>
